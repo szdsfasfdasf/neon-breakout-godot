@@ -1,0 +1,29 @@
+name: Godot PR CI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: Godot 4.8 / Windows regression
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Extract Neon Breakout
+        shell: pwsh
+        run: Expand-Archive ./NeonBreakout-GitHub-CI.zip -DestinationPath ./game
+      - name: Download and verify Godot
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'godot.zip'
+          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001') { throw 'Unexpected Godot archive' }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/godot"
+      - name: Import, syntax checks and regression tests
+        working-directory: game
+        shell: pwsh
+        run: ./ci/test.ps1 -Godot "$env:RUNNER_TEMP/godot/Godot_v4.8-stable_win64_console.exe"
